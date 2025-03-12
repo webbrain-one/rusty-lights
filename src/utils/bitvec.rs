@@ -6,7 +6,6 @@ pub struct BitVec {
 pub trait Operations {
     fn new(size: usize) -> Self;
     fn flip(&mut self, index: usize);
-    fn set(&mut self, index: usize, value: bool);
     fn get(&self, index: usize) -> bool;
 }
 
@@ -26,19 +25,6 @@ impl Operations for BitVec {
         self.data[ith_byte] ^= 1 << ith_bit;
     }
 
-    fn set(&mut self, index: usize, value: bool) {
-        if index >= self.size {
-            panic!("Index out of bounds");
-        }
-        let ith_byte = index / (size_of::<usize>() * 8);
-        let ith_bit = index % (size_of::<usize>() * 8);
-        if value {
-            self.data[ith_byte] |= 1 << ith_bit;
-        } else {
-            self.data[ith_byte] &= !(1 << ith_bit);
-        }
-    }
-
     fn get(&self, index: usize) -> bool {
         if index >= self.size {
             panic!("Index out of bounds");
@@ -46,6 +32,24 @@ impl Operations for BitVec {
         let ith_byte = index / (size_of::<usize>() * 8);
         let ith_bit = index % (size_of::<usize>() * 8);
         self.data[ith_byte] & (1 << ith_bit) != 0
+    }
+}
+
+impl From<Vec<bool>> for BitVec {
+    fn from(value: Vec<bool>) -> Self {
+        let size = value.len();
+        let num = (size + size_of::<usize>() * 8 - 1) / (size_of::<usize>() * 8);
+        let mut data: Vec<usize> = vec![0; num];
+
+        for (index, &bit) in value.iter().enumerate() {
+            if bit {
+                let ith_byte = index / (size_of::<usize>() * 8);
+                let ith_bit = index % (size_of::<usize>() * 8);
+                data[ith_byte] |= 1 << ith_bit;
+            }
+        }
+
+        BitVec { size, data }
     }
 }
 
@@ -98,31 +102,41 @@ mod tests {
     }
 
     #[test]
-    fn flip_and_set_and_get_test() {
+    fn flip_and_get_test() {
         let mut bv = BitVec::new(8);
         assert!(!bv.get(1));
         assert!(!bv.get(2));
         assert!(!bv.get(3));
         assert!(!bv.get(4));
+        assert!(!bv.get(5));
+        assert!(!bv.get(6));
         assert!(!bv.get(7));
         bv.flip(3);
-        assert!(!bv.get(0));
         assert!(!bv.get(1));
         assert!(!bv.get(2));
         assert!(bv.get(3));
         assert!(!bv.get(4));
+        assert!(!bv.get(5));
+        assert!(!bv.get(6));
         assert!(!bv.get(7));
-        bv.set(1, false);
-        assert!(!bv.get(1));
-        assert!(!bv.get(2));
-        bv.set(1, true);
-        assert!(bv.get(1));
-        assert!(!bv.get(2));
-        bv.set(1, false);
-        assert!(!bv.get(1));
-        assert!(!bv.get(2));
         bv.flip(3);
+        bv.flip(7);
+        assert!(!bv.get(1));
+        assert!(!bv.get(2));
         assert!(!bv.get(3));
+        assert!(!bv.get(4));
+        assert!(!bv.get(5));
+        assert!(!bv.get(6));
+        assert!(bv.get(7));
+        bv.flip(3);
+        bv.flip(5);
+        assert!(!bv.get(1));
+        assert!(!bv.get(2));
+        assert!(bv.get(3));
+        assert!(!bv.get(4));
+        assert!(bv.get(5));
+        assert!(!bv.get(6));
+        assert!(bv.get(7));
     }
 
     #[test]
@@ -140,19 +154,6 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "Index out of bounds")]
-    fn set_out_of_bounds_test1() {
-        let mut bv = BitVec::new(8);
-        bv.set(10, false);
-    }
-    #[test]
-    #[should_panic(expected = "Index out of bounds")]
-    fn set_out_of_bounds_test2() {
-        let mut bv = BitVec::new(100);
-        bv.set(150, true);
-    }
-
-    #[test]
-    #[should_panic(expected = "Index out of bounds")]
     fn get_out_of_bounds_test1() {
         let bv = BitVec::new(8);
         bv.get(10);
@@ -162,5 +163,22 @@ mod tests {
     fn get_out_of_bounds_test2() {
         let bv = BitVec::new(100);
         bv.get(150);
+    }
+
+    #[test]
+    fn from_vec_bool_test() {
+        let v1 = vec![true, false, true, true, false, false, false, true];
+        let bv1: BitVec = v1.clone().into();
+        for i in 0..v1.len() {
+            assert_eq!(bv1.get(i), v1[i]);
+        }
+        let v2 = vec![
+            false, true, false, false, true, true, true, false, true, false, true, true, true,
+            false, true, true, false, true, false, true, true, false, true, true, false, true,
+        ];
+        let bv2: BitVec = v2.clone().into();
+        for i in 0..v2.len() {
+            assert_eq!(bv2.get(i), v2[i]);
+        }
     }
 }
