@@ -19,7 +19,7 @@ pub trait Play {
 
 impl Game {
     fn get_index(&self, row: usize, col: usize) -> usize {
-        (self.width + 2) * row + col + 1
+        (self.width + 2) * row + col
     }
 }
 
@@ -110,14 +110,14 @@ mod tests {
     #[test]
     fn get_index_test() {
         let game1 = Game::start(4, 3, false);
-        assert_eq!(game1.get_index(1, 1), 8);
-        assert_eq!(game1.get_index(1, 2), 9);
-        assert_eq!(game1.get_index(2, 1), 14);
-        assert_eq!(game1.get_index(3, 4), 23);
+        assert_eq!(game1.get_index(1, 1), 7);
+        assert_eq!(game1.get_index(1, 2), 8);
+        assert_eq!(game1.get_index(2, 1), 13);
+        assert_eq!(game1.get_index(3, 4), 22);
         let game2 = Game::start(4, 3, true);
-        assert_eq!(game2.get_index(1, 1), 8);
-        assert_eq!(game2.get_index(1, 2), 9);
-        assert_eq!(game2.get_index(2, 1), 14);
-        assert_eq!(game2.get_index(3, 4), 23);
+        assert_eq!(game2.get_index(1, 1), 7);
+        assert_eq!(game2.get_index(1, 2), 8);
+        assert_eq!(game2.get_index(2, 1), 13);
+        assert_eq!(game2.get_index(3, 4), 22);
     }
 }
