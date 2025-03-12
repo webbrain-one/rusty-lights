@@ -1,6 +1,7 @@
 mod utils;
 
 use clap::{self, Parser};
+use std::{io::Write, num::ParseIntError};
 use utils::game::*;
 
 #[derive(Parser)]
@@ -10,61 +11,68 @@ struct Args {
     variant: bool,
 }
 
+#[derive(Debug)]
+pub enum ParseError {
+    InvalidFormat,
+    ParseIntError(ParseIntError),
+}
+
+pub fn parse_pair(str: &str, delimiter: &str) -> Result<(usize, usize), ParseError> {
+    let (x_str, y_str) = str.split_once(delimiter).ok_or(ParseError::InvalidFormat)?;
+
+    let x_num = x_str
+        .trim()
+        .parse::<usize>()
+        .map_err(ParseError::ParseIntError)?;
+    let y_num = y_str
+        .trim()
+        .parse::<usize>()
+        .map_err(ParseError::ParseIntError)?;
+
+    Ok((x_num, y_num))
+}
 fn main() {
     let args = Args::parse();
 
     let mut game = match args.file {
         Some(file_name) => Game::start_from_file(&file_name),
         None => {
-            println!("Enter the dimension of the board, eg: \"6x8\":");
-            let width;
-            let height;
-            loop {
+            println!("Enter the width and the height of the board, eg: \"6x8\":");
+            std::io::stdout().flush().unwrap();
+            let (width, height) = loop {
                 let mut pair = String::new();
-                std::io::stdin()
-                    .read_line(&mut pair)
-                    .expect("Failed to read input");
-                let pair = pair.trim();
-                if let Some((x_str, y_str)) = pair.split_once("x") {
-                    let x_num = x_str.trim().parse();
-                    let y_num = y_str.trim().parse();
-                    if x_num.is_ok() && y_num.is_ok() {
-                        width = x_num.unwrap();
-                        height = y_num.unwrap();
-                        break;
-                    }
+                if std::io::stdin().read_line(&mut pair).is_err() {
+                    println!("Failed to read input. Please try again:");
+                    continue;
                 }
-                println!("Wrong format, please re-enter:");
-            }
+                match parse_pair(pair.trim(), "x") {
+                    Ok((frst, scnd)) => break (frst, scnd),
+                    Err(_) => println!("Wrong format, please re-enter:"),
+                }
+            };
             Game::start(width, height, args.variant)
         }
     };
     println!(
         "Try your best to get all the lights out!!!
-Now enter the coordinate you want to tap in \"x:y\" form:"
+Now enter the coordinate you want to tap in \"row:column\" form:"
     );
+    std::io::stdout().flush().unwrap();
     game.print();
 
     while !game.is_win() {
-        let x;
-        let y;
-        loop {
+        let (x, y) = loop {
             let mut pair = String::new();
-            std::io::stdin()
-                .read_line(&mut pair)
-                .expect("Failed to read input");
-            let pair = pair.trim();
-            if let Some((x_str, y_str)) = pair.split_once(":") {
-                let x_num = x_str.trim().parse();
-                let y_num = y_str.trim().parse();
-                if x_num.is_ok() && y_num.is_ok() {
-                    x = x_num.unwrap();
-                    y = y_num.unwrap();
-                    break;
-                }
+            if std::io::stdin().read_line(&mut pair).is_err() {
+                println!("Failed to read input. Please try again:");
+                std::io::stdout().flush().unwrap();
+                continue;
             }
-            println!("out of bound, please reenter");
-        }
+            match parse_pair(pair.trim(), ":") {
+                Ok((frst, scnd)) => break (frst, scnd),
+                Err(_) => println!("Wrong format, please re-enter:"),
+            }
+        };
         println!("Flipping {x}:{y}");
         if !args.variant {
             game.tap_normal(x, y);
