@@ -1,4 +1,9 @@
-use super::bitvec::*;
+use crate::{parse_pair, utils::bitvec::*};
+use std::{
+    fs,
+    iter::{once, repeat},
+    path::Path,
+};
 
 pub struct Game {
     width: usize,
@@ -21,6 +26,10 @@ impl Game {
     fn get_index(&self, row: usize, col: usize) -> usize {
         (self.width + 2) * row + col
     }
+
+    fn reset_step(&mut self) {
+        self.step = 0;
+    }
 }
 
 impl Play for Game {
@@ -32,24 +41,60 @@ impl Play for Game {
             step: 0,
             board,
         };
-        if !variant {
-            // todo!("random tap");
-            game.tap_normal(1, 1);
-        } else {
+        for _ in 0..(width * height / 3) {
+            let rand_x = rand::random_range(0..height);
+            let rand_y = rand::random_range(0..width);
+
+            if !variant {
+                // todo!("random tap");
+                game.tap_normal(rand_x, rand_y);
+            } else {
+            }
         }
+        game.reset_step();
         game
     }
 
     fn start_from_file(file_name: &str) -> Self {
-        // example:
-        // 2x2
-        // #O
-        // OO
+        let board_path = Path::new(file_name);
+        let content = fs::read_to_string(board_path).unwrap();
+
+        let mut content_it = content.lines();
+        let dimension = content_it.next().unwrap();
+        let (width, height) = loop {
+            match parse_pair(dimension.trim(), "x") {
+                Ok((frst, scnd)) => break (frst, scnd),
+                Err(_) => panic!("Error while parsing the file: No dimension information"),
+            }
+        };
+
+        let board_vec: Vec<bool> = (repeat(false).take(width + 2))
+            .chain(
+                content_it
+                    .map(|s| {
+                        once(false)
+                            .chain(s.trim().chars().map(|c| {
+                                if c == '#' {
+                                    true
+                                } else if c == 'O' {
+                                    false
+                                } else {
+                                    panic!("Error while parsing the file: Invalid character")
+                                }
+                            }))
+                            .chain(once(false))
+                    })
+                    .flatten(),
+            )
+            .chain(repeat(false).take(width + 2))
+            .collect();
+        let board = board_vec.into();
+
         Game {
-            width: 2,
-            height: 2,
+            width,
+            height,
             step: 0,
-            board: BitVec::new(2),
+            board,
         }
     }
 
