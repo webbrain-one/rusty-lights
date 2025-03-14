@@ -23,19 +23,20 @@ pub enum ParseError {
 }
 
 pub fn parse_pair(str: &str, delimiter: &str) -> Result<(usize, usize), ParseError> {
-    let (x_str, y_str) = str.split_once(delimiter).ok_or(ParseError::InvalidFormat)?;
+    let (frst, scnd) = str.split_once(delimiter).ok_or(ParseError::InvalidFormat)?;
 
-    let x_num = x_str
+    let frst_num = frst
         .trim()
         .parse::<usize>()
         .map_err(ParseError::ParseIntError)?;
-    let y_num = y_str
+    let scnd_num = scnd
         .trim()
         .parse::<usize>()
         .map_err(ParseError::ParseIntError)?;
 
-    Ok((x_num, y_num))
+    Ok((frst_num, scnd_num))
 }
+
 fn main() {
     let args = Args::parse();
 
@@ -66,7 +67,7 @@ Now enter the coordinate you want to tap in \"row:column\" form:"
     game.print();
 
     while !game.is_win() {
-        let (x, y) = loop {
+        let (row, col) = loop {
             let mut pair = String::new();
             if std::io::stdin().read_line(&mut pair).is_err() {
                 println!("Failed to read input. Please try again:");
@@ -78,12 +79,11 @@ Now enter the coordinate you want to tap in \"row:column\" form:"
                 Err(_) => println!("Wrong format, please re-enter:"),
             }
         };
-        println!("Flipping {x}:{y}");
+        println!("Flipping {row}:{col}");
         if !args.variant {
-            game.tap_normal(x, y);
+            game.tap_normal(row, col);
         } else {
-            todo!("tap variant");
-            // game.tap_variant(x, y);
+            game.tap_variant(row, col);
         }
         game.print();
     }

@@ -17,7 +17,7 @@ pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
     fn tap_normal(&mut self, row: usize, col: usize);
-    // fn tap_variant(&mut self, row: usize, col: usize);
+    fn tap_variant(&mut self, row: usize, col: usize);
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
@@ -47,9 +47,9 @@ impl Play for Game {
             let rand_c = rand::random_range(0..width);
 
             if !variant {
-                // todo!("random tap");
                 game.tap_normal(rand_r, rand_c);
             } else {
+                game.tap_variant(rand_r, rand_c);
             }
         }
         game.reset_step();
@@ -121,9 +121,9 @@ impl Play for Game {
         self.step += 1;
     }
 
-    // fn tap_variant(&mut self, row: usize, col: usize) {
-    //     todo!();
-    // }
+    fn tap_variant(&mut self, row: usize, col: usize) {
+        todo!();
+    }
 
     fn print(&self) {
         let mut buffer: String = String::new();
