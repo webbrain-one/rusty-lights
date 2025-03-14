@@ -16,8 +16,8 @@ pub struct Game {
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
-    fn tap_normal(&mut self, x: usize, y: usize);
-    // fn tap_variant(&mut self, x: usize, y: usize);
+    fn tap_normal(&mut self, row: usize, col: usize);
+    // fn tap_variant(&mut self, row: usize, col: usize);
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
@@ -43,12 +43,12 @@ impl Play for Game {
             board,
         };
         for _ in 0..(width * height / 3) {
-            let rand_x = rand::random_range(0..height);
-            let rand_y = rand::random_range(0..width);
+            let rand_r = rand::random_range(0..height);
+            let rand_c = rand::random_range(0..width);
 
             if !variant {
                 // todo!("random tap");
-                game.tap_normal(rand_x, rand_y);
+                game.tap_normal(rand_r, rand_c);
             } else {
             }
         }
@@ -112,16 +112,16 @@ impl Play for Game {
         }
     }
 
-    fn tap_normal(&mut self, x: usize, y: usize) {
+    fn tap_normal(&mut self, row: usize, col: usize) {
         for i in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)] {
-            let x = ((x as i32 + 1) + i.0) as usize;
-            let y = ((y as i32 + 1) + i.1) as usize;
-            self.board.flip(self.get_index(x, y));
+            let r = ((row as i32 + 1) + i.0) as usize;
+            let c = ((col as i32 + 1) + i.1) as usize;
+            self.board.flip(self.get_index(r, c));
         }
         self.step += 1;
     }
 
-    // fn tap_variant(&mut self, x: usize, y: usize) {
+    // fn tap_variant(&mut self, row: usize, col: usize) {
     //     todo!();
     // }
 
