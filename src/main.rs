@@ -5,8 +5,13 @@ use std::{io::Write, num::ParseIntError};
 use utils::game::*;
 
 #[derive(Parser)]
+#[command(version, about)]
 struct Args {
+    /// Start the game from a given file. If not provided, the program
+    /// will randomly generate a game after asking for a dimension.
     file: Option<String>,
+    /// When present, play the variant version of lightsout: a tap will switch lights
+    /// on the whole row and the whole column
     #[arg(long)]
     variant: bool,
 }
