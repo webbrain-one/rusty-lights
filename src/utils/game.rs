@@ -3,6 +3,7 @@ use std::{
     fs,
     iter::{once, repeat},
     path::Path,
+    process::exit,
 };
 
 pub struct Game {
@@ -57,14 +58,23 @@ impl Play for Game {
 
     fn start_from_file(file_name: &str) -> Self {
         let board_path = Path::new(file_name);
-        let content = fs::read_to_string(board_path).unwrap();
+        let content = fs::read_to_string(board_path).unwrap_or_else(|_| {
+            eprintln!(
+                "Error while parsing the file: File \"{}\" not found",
+                file_name
+            );
+            exit(1);
+        });
 
         let mut content_it = content.lines();
         let dimension = content_it.next().unwrap();
         let (width, height) = loop {
             match parse_pair(dimension.trim(), "x") {
                 Ok((frst, scnd)) => break (frst, scnd),
-                Err(_) => panic!("Error while parsing the file: No dimension information"),
+                Err(_) => {
+                    eprintln!("Error while parsing the file: No dimension information");
+                    exit(1);
+                }
             }
         };
 
@@ -79,7 +89,11 @@ impl Play for Game {
                                 } else if c == 'O' {
                                     false
                                 } else {
-                                    panic!("Error while parsing the file: Invalid character")
+                                    eprintln!(
+                                        "Error while parsing the file: Invalid character {}",
+                                        c
+                                    );
+                                    exit(1);
                                 }
                             }))
                             .chain(once(false))
