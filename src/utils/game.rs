@@ -122,7 +122,13 @@ impl Play for Game {
     }
 
     fn tap_variant(&mut self, row: usize, col: usize) {
-        todo!();
+        for i in 0..self.width + 1 {
+            self.board.flip(self.get_index(row + 1, i));
+        }
+        for i in 0..self.height + 1 {
+            self.board.flip(self.get_index(i, col + 1));
+        }
+        self.board.flip(self.get_index(row + 1, col + 1));
     }
 
     fn print(&self) {
