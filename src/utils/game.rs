@@ -129,6 +129,7 @@ impl Play for Game {
             self.board.flip(self.get_index(i, col + 1));
         }
         self.board.flip(self.get_index(row + 1, col + 1));
+        self.step += 1;
     }
 
     fn print(&self) {
