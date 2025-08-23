@@ -14,6 +14,16 @@ struct Args {
     /// on the whole row and the whole column
     #[arg(long)]
     variant: bool,
+    /// The width of the board.
+    /// The width and the height should be both given, or this program exits with code 1.
+    /// This field will be omitted if a specific file is given
+    #[arg(long)]
+    width: Option<usize>,
+    /// The height of the board.
+    /// The width and the height should be both given, or this program exits with code 1.
+    /// This field will be omitted if a specific file is given
+    #[arg(long)]
+    height: Option<usize>,
 }
 
 #[derive(Debug)]
@@ -43,20 +53,15 @@ fn main() {
     let mut game = match args.file {
         Some(file_name) => Game::start_from_file(&file_name),
         None => {
-            println!("Enter the width and the height of the board, eg: \"6x8\":");
-            std::io::stdout().flush().unwrap();
-            let (width, height) = loop {
-                let mut pair = String::new();
-                if std::io::stdin().read_line(&mut pair).is_err() {
-                    println!("Failed to read input. Please try again:");
-                    continue;
-                }
-                match parse_pair(pair.trim(), "x") {
-                    Ok((frst, scnd)) => break (frst, scnd),
-                    Err(_) => println!("Wrong format, please re-enter:"),
-                }
-            };
-            Game::start(width, height, args.variant)
+            if args.width.is_some() ^ args.height.is_some() {
+                eprintln!("Width and height should be given at the same time. ");
+                std::process::exit(1);
+            }
+            if !args.width.is_some() || !args.height.is_some() {
+                Game::start(3, 3, args.variant)
+            } else {
+                Game::start(args.width.unwrap(), args.height.unwrap(), args.variant)
+            }
         }
     };
     println!(
