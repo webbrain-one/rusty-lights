@@ -1,7 +1,7 @@
 mod utils;
 
 use clap::{self, Parser};
-use std::{io::Write, num::ParseIntError};
+use std::num::ParseIntError;
 use utils::game::*;
 
 #[derive(Parser)]
@@ -50,51 +50,22 @@ pub fn parse_pair(str: &str, delimiter: &str) -> Result<(usize, usize), ParseErr
 fn main() {
     let args = Args::parse();
 
-    let mut game = match args.file {
-        Some(file_name) => Game::start_from_file(&file_name),
+    match args.file {
+        Some(file_name) => {
+            let mut game = Game::start_from_file(&file_name);
+            game.play_cli_game();
+        }
         None => {
             if args.width.is_some() ^ args.height.is_some() {
                 eprintln!("Width and height should be given at the same time. ");
                 std::process::exit(1);
             }
-            if !args.width.is_some() || !args.height.is_some() {
+            let mut game = if !args.width.is_some() || !args.height.is_some() {
                 Game::start(3, 3, args.variant)
             } else {
                 Game::start(args.width.unwrap(), args.height.unwrap(), args.variant)
-            }
+            };
+            game.play_tui_game();
         }
-    };
-    println!(
-        "Try your best to get all the lights out!!!
-Now enter the coordinate you want to tap in \"row:column\" form:"
-    );
-    std::io::stdout().flush().unwrap();
-    game.print();
-
-    while !game.is_win() {
-        let (row, col) = loop {
-            let mut pair = String::new();
-            if std::io::stdin().read_line(&mut pair).is_err() {
-                println!("Failed to read input. Please try again:");
-                std::io::stdout().flush().unwrap();
-                continue;
-            }
-            match parse_pair(pair.trim(), ":") {
-                Ok((frst, scnd)) => break (frst, scnd),
-                Err(_) => println!("Wrong format, please re-enter:"),
-            }
-        };
-        println!("Flipping {row}:{col}");
-        if !args.variant {
-            game.tap_normal(row, col);
-        } else {
-            game.tap_variant(row, col);
-        }
-        game.print();
     }
-
-    println!(
-        "You used {} steps to get all the lights out!",
-        game.get_step()
-    );
 }

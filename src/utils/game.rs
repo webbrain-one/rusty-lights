@@ -1,6 +1,12 @@
 use crate::{parse_pair, utils::bitvec::*};
+use crossterm::event::{self, Event};
+use ratatui::{
+    layout::Rect,
+    widgets::{Block, Borders, Paragraph},
+};
 use std::{
     fs,
+    io::Write,
     iter::{once, repeat},
     path::Path,
     process::exit,
@@ -11,16 +17,18 @@ pub struct Game {
     height: usize,
     step: usize,
     board: BitVec,
+    variant: bool,
 }
 
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
-    fn tap_normal(&mut self, row: usize, col: usize);
-    fn tap_variant(&mut self, row: usize, col: usize);
+    fn tap(&mut self, row: usize, col: usize);
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
+    fn play_cli_game(&mut self);
+    fn play_tui_game(&mut self);
 }
 
 impl Game {
@@ -41,16 +49,12 @@ impl Play for Game {
             height,
             step: 0,
             board,
+            variant,
         };
         for _ in 0..(width * height / 3) {
             let rand_r = rand::random_range(0..height);
             let rand_c = rand::random_range(0..width);
-
-            if !variant {
-                game.tap_normal(rand_r, rand_c);
-            } else {
-                game.tap_variant(rand_r, rand_c);
-            }
+            game.tap(rand_r, rand_c);
         }
         game.reset_step();
         game
@@ -109,26 +113,29 @@ impl Play for Game {
             height,
             step: 0,
             board,
+            variant: false,
         }
     }
 
-    fn tap_normal(&mut self, row: usize, col: usize) {
-        for i in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)] {
-            let r = ((row as i32 + 1) + i.0) as usize;
-            let c = ((col as i32 + 1) + i.1) as usize;
-            self.board.flip(self.get_index(r, c));
+    fn tap(&mut self, row: usize, col: usize) {
+        match self.variant {
+            false => {
+                for i in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)] {
+                    let r = ((row as i32 + 1) + i.0) as usize;
+                    let c = ((col as i32 + 1) + i.1) as usize;
+                    self.board.flip(self.get_index(r, c));
+                }
+            }
+            true => {
+                for i in 0..self.width + 1 {
+                    self.board.flip(self.get_index(row + 1, i));
+                }
+                for i in 0..self.height + 1 {
+                    self.board.flip(self.get_index(i, col + 1));
+                }
+                self.board.flip(self.get_index(row + 1, col + 1));
+            }
         }
-        self.step += 1;
-    }
-
-    fn tap_variant(&mut self, row: usize, col: usize) {
-        for i in 0..self.width + 1 {
-            self.board.flip(self.get_index(row + 1, i));
-        }
-        for i in 0..self.height + 1 {
-            self.board.flip(self.get_index(i, col + 1));
-        }
-        self.board.flip(self.get_index(row + 1, col + 1));
         self.step += 1;
     }
 
@@ -166,6 +173,55 @@ impl Play for Game {
             }
         }
         true
+    }
+
+    fn play_cli_game(&mut self) {
+        println!(
+            "Try your best to get all the lights out!!! \nNow enter the coordinate you want to tap in \"row:column\" form:"
+        );
+        std::io::stdout().flush().unwrap();
+        self.print();
+
+        while !self.is_win() {
+            let (row, col) = loop {
+                let mut pair = String::new();
+                if std::io::stdin().read_line(&mut pair).is_err() {
+                    println!("Failed to read input. Please try again:");
+                    std::io::stdout().flush().unwrap();
+                    continue;
+                }
+                match parse_pair(pair.trim(), ":") {
+                    Ok((frst, scnd)) => break (frst, scnd),
+                    Err(_) => println!("Wrong format, please re-enter:"),
+                }
+            };
+            println!("Flipping {row}:{col}");
+            self.tap(row, col);
+            self.print();
+        }
+
+        println!(
+            "You used {} steps to get all the lights out!",
+            self.get_step()
+        );
+    }
+
+    fn play_tui_game(&mut self) {
+        let mut terminal = ratatui::init();
+        loop {
+            terminal
+                .draw(|frame| {
+                    frame.render_widget(
+                        Paragraph::new("TOP").block(Block::new().borders(Borders::ALL)),
+                        Rect::new(0, 0, frame.area().width, frame.area().height),
+                    );
+                })
+                .expect("failed to draw frame");
+            if matches!(event::read().expect("failed to read event"), Event::Key(_)) {
+                break;
+            }
+        }
+        ratatui::restore();
     }
 }
 
