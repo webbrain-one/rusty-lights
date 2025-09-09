@@ -1,8 +1,9 @@
 use crate::{parse_pair, utils::bitvec::*};
-use crossterm::event::{self, Event};
+use crossterm::event::{self, Event, KeyCode};
 use ratatui::{
-    layout::Rect,
-    widgets::{Block, Borders, Paragraph},
+    layout::Flex,
+    prelude::*,
+    widgets::{Block, BorderType, Padding, Paragraph},
 };
 use std::{
     fs,
@@ -24,6 +25,7 @@ pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
     fn tap(&mut self, row: usize, col: usize);
+    fn draw_board(&self, curr_r: Option<usize>, curr_c: Option<usize>) -> String;
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
@@ -139,16 +141,23 @@ impl Play for Game {
         self.step += 1;
     }
 
-    fn print(&self) {
+    fn draw_board(&self, curr_r: Option<usize>, curr_c: Option<usize>) -> String {
         let mut buffer: String = String::new();
-
         for r in 1..=self.height {
             for c in 1..=self.width {
                 if self.board.get(self.get_index(r, c)) {
-                    buffer.push('●');
+                    if curr_r == Some(r - 1) && curr_c == Some(c - 1) {
+                        buffer.push('■');
+                    } else {
+                        buffer.push('●');
+                    }
                     buffer.push(' ');
                 } else {
-                    buffer.push('○');
+                    if curr_r == Some(r - 1) && curr_c == Some(c - 1) {
+                        buffer.push('□');
+                    } else {
+                        buffer.push('○');
+                    }
                     buffer.push(' ');
                 }
             }
@@ -157,7 +166,11 @@ impl Play for Game {
         }
         buffer.pop();
 
-        println!("{}", buffer);
+        buffer
+    }
+
+    fn print(&self) {
+        println!("{}", self.draw_board(None, None));
     }
 
     fn get_step(&self) -> usize {
@@ -208,17 +221,55 @@ impl Play for Game {
 
     fn play_tui_game(&mut self) {
         let mut terminal = ratatui::init();
+        let (mut curr_c, mut curr_r) = (0, 0);
         loop {
             terminal
                 .draw(|frame| {
-                    frame.render_widget(
-                        Paragraph::new("TOP").block(Block::new().borders(Borders::ALL)),
-                        Rect::new(0, 0, frame.area().width, frame.area().height),
-                    );
+                    let info_block = Block::bordered()
+                        .border_type(BorderType::Double)
+                        .title_alignment(Alignment::Center)
+                        .title_bottom(" ↓/j ")
+                        .title_bottom(" ↑/k ")
+                        .title_bottom(" tap: <space> ")
+                        .title_bottom(" ←/h ")
+                        .title_bottom(" →/l ");
+                    let board_block = Paragraph::new(self.draw_board(Some(curr_r), Some(curr_c)))
+                        .block(
+                            Block::bordered()
+                                .border_type(BorderType::Rounded)
+                                .padding(Padding::horizontal(1)),
+                        );
+
+                    let info_area = frame.area();
+                    let board_area = info_block.inner(info_area);
+                    let [board_area] =
+                        Layout::vertical([Constraint::Length(self.height as u16 + 2)])
+                            .flex(Flex::Center)
+                            .areas(board_area);
+                    let [board_area] =
+                        Layout::horizontal([Constraint::Length(self.width as u16 * 2 + 3)])
+                            .flex(Flex::Center)
+                            .areas(board_area);
+
+                    frame.render_widget(info_block, info_area);
+                    frame.render_widget(board_block, board_area);
                 })
                 .expect("failed to draw frame");
-            if matches!(event::read().expect("failed to read event"), Event::Key(_)) {
-                break;
+            match event::read().expect("msg") {
+                Event::Key(key_event) => match key_event.code {
+                    KeyCode::Char('h') | KeyCode::Left => {
+                        curr_c = (curr_c + self.width - 1) % self.width;
+                    }
+                    KeyCode::Char('j') | KeyCode::Down => curr_r = (curr_r + 1) % self.height,
+                    KeyCode::Char('k') | KeyCode::Up => {
+                        curr_r = (curr_r + self.height - 1) % self.height;
+                    }
+                    KeyCode::Char('l') | KeyCode::Right => curr_c = (curr_c + 1) % self.width,
+                    KeyCode::Char(' ') => self.tap(curr_r, curr_c),
+                    KeyCode::Char('q') => break,
+                    _ => {}
+                },
+                _ => {}
             }
         }
         ratatui::restore();
