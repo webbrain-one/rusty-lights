@@ -222,7 +222,7 @@ impl Play for Game {
     fn play_tui_game(&mut self) {
         let mut terminal = ratatui::init();
         let (mut curr_c, mut curr_r) = (0, 0);
-        loop {
+        while !self.is_win() {
             terminal
                 .draw(|frame| {
                     let info_block = Block::bordered()
@@ -272,7 +272,54 @@ impl Play for Game {
                 _ => {}
             }
         }
+        loop {
+            if !self.is_win() {
+                break;
+            }
+            terminal
+                .draw(|frame| {
+                    let info_block = Block::bordered()
+                        .border_type(BorderType::Double)
+                        .title_alignment(Alignment::Center)
+                        .title_bottom(" ↓/j ")
+                        .title_bottom(" ↑/k ")
+                        .title_bottom(" tap: <space> ")
+                        .title_bottom(" ←/h ")
+                        .title_bottom(" →/l ");
+                    let win_text = format!(
+                        "You won within {} steps!\nType `q` to exit.",
+                        self.get_step()
+                    );
+                    let board_block = Paragraph::new(win_text.clone());
+                    let info_area = frame.area();
+                    let board_area = info_block.inner(info_area);
+                    let [board_area] = Layout::vertical([Constraint::Length(2)])
+                        .flex(Flex::Center)
+                        .areas(board_area);
+                    let [board_area] =
+                        Layout::horizontal([Constraint::Length(win_text.len() as u16)])
+                            .flex(Flex::Center)
+                            .areas(board_area);
+
+                    frame.render_widget(info_block, info_area);
+                    frame.render_widget(board_block, board_area);
+                })
+                .expect("failed to draw frame");
+            match event::read().expect("msg") {
+                Event::Key(key_event) => match key_event.code {
+                    KeyCode::Char('q') => break,
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
         ratatui::restore();
+        if self.is_win() {
+            println!(
+                "You used {} steps to get all the lights out!",
+                self.get_step()
+            );
+        }
     }
 }
 
