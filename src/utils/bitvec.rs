@@ -1,3 +1,5 @@
+use std::mem::size_of;
+
 pub struct BitVec {
     size: usize,
     data: Vec<usize>,
