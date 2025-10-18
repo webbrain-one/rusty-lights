@@ -24,6 +24,8 @@ struct Args {
     /// This field will be omitted if a specific file is given
     #[arg(long)]
     height: Option<usize>,
+    #[arg(long)]
+    tui: bool,
 }
 
 #[derive(Debug)]
@@ -53,7 +55,11 @@ fn main() {
     match args.file {
         Some(file_name) => {
             let mut game = Game::start_from_file(&file_name);
-            game.play_cli_game();
+            if args.tui {
+                game.play_tui_game();
+            } else {
+                game.play_cli_game();
+            }
         }
         None => {
             if args.width.is_some() ^ args.height.is_some() {
