@@ -19,18 +19,20 @@ pub struct Game {
     step: usize,
     board: BitVec,
     variant: bool,
+    solution_board: Option<BitVec>,
 }
 
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
     fn tap(&mut self, row: usize, col: usize);
-    fn draw_board(&self, curr_r: Option<usize>, curr_c: Option<usize>) -> String;
+    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line>;
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
     fn play_cli_game(&mut self);
     fn play_tui_game(&mut self);
+    fn toggle_solution(&mut self);
 }
 
 impl Game {
@@ -52,6 +54,7 @@ impl Play for Game {
             step: 0,
             board,
             variant,
+            solution_board: None,
         };
         for _ in 0..(width * height / 3) {
             let rand_r = rand::random_range(0..height);
@@ -116,6 +119,7 @@ impl Play for Game {
             step: 0,
             board,
             variant: false,
+            solution_board: None,
         }
     }
 
@@ -141,23 +145,49 @@ impl Play for Game {
         self.step += 1;
     }
 
-    fn draw_board(&self, curr_r: Option<usize>, curr_c: Option<usize>) -> String {
+    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line> {
+        let mut buffer = vec![];
+        for r in 1..=self.height {
+            let mut row = vec![];
+            for c in 1..=self.width {
+                let char = match self.board.get(self.get_index(r, c)) {
+                    true => match curr_r == r - 1 && curr_c == c - 1 {
+                        true => "■",
+                        false => "●",
+                    },
+                    false => match curr_r == r - 1 && curr_c == c - 1 {
+                        true => "□",
+                        false => "○",
+                    },
+                };
+
+                let is_sol_step = self
+                    .solution_board
+                    .as_ref()
+                    .is_some_and(|sol| sol.get(self.get_index(r, c)));
+                let span = match is_sol_step {
+                    true => Span::styled(char, Style::default().fg(Color::LightMagenta)),
+                    false => Span::from(char),
+                };
+                row.push(span.into());
+                row.push(Span::from(" "));
+            }
+            row.pop();
+            buffer.push(row.into());
+        }
+
+        buffer
+    }
+
+    fn print(&self) {
         let mut buffer: String = String::new();
         for r in 1..=self.height {
             for c in 1..=self.width {
                 if self.board.get(self.get_index(r, c)) {
-                    if curr_r == Some(r - 1) && curr_c == Some(c - 1) {
-                        buffer.push('■');
-                    } else {
-                        buffer.push('●');
-                    }
+                    buffer.push('●');
                     buffer.push(' ');
                 } else {
-                    if curr_r == Some(r - 1) && curr_c == Some(c - 1) {
-                        buffer.push('□');
-                    } else {
-                        buffer.push('○');
-                    }
+                    buffer.push('○');
                     buffer.push(' ');
                 }
             }
@@ -166,11 +196,7 @@ impl Play for Game {
         }
         buffer.pop();
 
-        buffer
-    }
-
-    fn print(&self) {
-        println!("{}", self.draw_board(None, None));
+        println!("{}", buffer);
     }
 
     fn get_step(&self) -> usize {
@@ -233,12 +259,11 @@ impl Play for Game {
                         .title_bottom(" tap: <space> ")
                         .title_bottom(" ←/h ")
                         .title_bottom(" →/l ");
-                    let board_block = Paragraph::new(self.draw_board(Some(curr_r), Some(curr_c)))
-                        .block(
-                            Block::bordered()
-                                .border_type(BorderType::Rounded)
-                                .padding(Padding::horizontal(1)),
-                        );
+                    let board_block = Paragraph::new(self.draw_board(curr_r, curr_c)).block(
+                        Block::bordered()
+                            .border_type(BorderType::Rounded)
+                            .padding(Padding::horizontal(1)),
+                    );
 
                     let info_area = frame.area();
                     let board_area = info_block.inner(info_area);
@@ -266,6 +291,7 @@ impl Play for Game {
                     }
                     KeyCode::Char('l') | KeyCode::Right => curr_c = (curr_c + 1) % self.width,
                     KeyCode::Char(' ') => self.tap(curr_r, curr_c),
+                    KeyCode::Char('s') => self.toggle_solution(),
                     KeyCode::Char('q') => break,
                     _ => {}
                 },
@@ -320,6 +346,19 @@ impl Play for Game {
                 self.get_step()
             );
         }
+    }
+
+    fn toggle_solution(&mut self) {
+        self.solution_board = match self.solution_board {
+            Some(_) => None,
+            None => {
+                let mut solution_board = BitVec::new((self.width + 2) * (self.height + 2));
+                solution_board.flip(self.width + 3);
+                solution_board.flip(self.width + 4);
+
+                Some(solution_board)
+            }
+        };
     }
 }
 
