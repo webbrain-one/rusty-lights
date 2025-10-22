@@ -23,12 +23,14 @@ pub struct Game {
     step: usize,
     board: BitVec,
     variant: bool,
-    solution_board: Option<Result<BitVec, NoSolutionError>>,
+    solution_board: SolutionBoardStatus,
 }
 
-// TODO: change solution_board to an enum
-#[derive(Debug, Clone)]
-struct NoSolutionError;
+enum SolutionBoardStatus {
+    NotYetCalculated,
+    SomeSolution(BitVec),
+    NoSolution,
+}
 
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
@@ -62,7 +64,7 @@ impl Play for Game {
             step: 0,
             board,
             variant,
-            solution_board: None,
+            solution_board: SolutionBoardStatus::NotYetCalculated,
         };
         for _ in 0..(width * height / 3) {
             let rand_r = rand::random_range(0..height);
@@ -128,7 +130,7 @@ impl Play for Game {
             step: 0,
             board,
             variant: false,
-            solution_board: None,
+            solution_board: SolutionBoardStatus::NotYetCalculated,
         }
     }
 
@@ -170,14 +172,15 @@ impl Play for Game {
                     },
                 };
 
-                let is_sol_step = self
-                    .solution_board
-                    .as_ref()
-                    //                              TODO
-                    .is_some_and(|sol| sol.as_ref().unwrap().get(self.get_index(r, c)));
-                let span = match is_sol_step {
-                    true => Span::styled(char, Style::default().fg(Color::LightMagenta)),
-                    false => Span::from(char),
+                let span = match &self.solution_board {
+                    SolutionBoardStatus::NotYetCalculated => Span::from(char),
+                    SolutionBoardStatus::SomeSolution(sol) => match sol.get(self.get_index(r, c)) {
+                        true => Span::styled(char, Style::default().fg(Color::LightMagenta)),
+                        false => Span::from(char),
+                    },
+                    SolutionBoardStatus::NoSolution => {
+                        Span::styled(char, Style::default().fg(Color::LightRed))
+                    }
                 };
                 row.push(span);
                 row.push(Span::from(" "));
@@ -360,8 +363,7 @@ impl Play for Game {
 
     fn toggle_solution(&mut self) {
         self.solution_board = match self.solution_board {
-            Some(_) => None,
-            None => {
+            SolutionBoardStatus::NotYetCalculated => {
                 let mut solution_board = BitVec::new((self.width + 2) * (self.height + 2));
 
                 let mut augmented_rows: Vec<HashSet<usize>> =
@@ -395,7 +397,7 @@ impl Play for Game {
                 }
 
                 if !f2_gauss(&mut augmented_rows) {
-                    Some(Err(NoSolutionError))
+                    SolutionBoardStatus::NoSolution
                 } else {
                     for (i, r) in augmented_rows.iter().enumerate() {
                         if r.contains(&(self.width * self.height)) {
@@ -403,9 +405,11 @@ impl Play for Game {
                                 .flip(self.get_index(1 + i / self.width, 1 + i % self.width));
                         }
                     }
-                    Some(Ok(solution_board))
+                    SolutionBoardStatus::SomeSolution(solution_board)
                 }
             }
+            SolutionBoardStatus::SomeSolution(_) => SolutionBoardStatus::NotYetCalculated,
+            SolutionBoardStatus::NoSolution => SolutionBoardStatus::NotYetCalculated,
         };
     }
 }
