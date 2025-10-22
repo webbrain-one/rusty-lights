@@ -1,4 +1,7 @@
-use crate::{parse_pair, utils::bitvec::*};
+use crate::{
+    parse_pair,
+    utils::{bitvec::*, linalg::f2_gauss},
+};
 use crossterm::event::{self, Event, KeyCode};
 use ratatui::{
     layout::Flex,
@@ -6,6 +9,7 @@ use ratatui::{
     widgets::{Block, BorderType, Padding, Paragraph},
 };
 use std::{
+    collections::HashSet,
     fs,
     io::Write,
     iter::{once, repeat},
@@ -19,8 +23,12 @@ pub struct Game {
     step: usize,
     board: BitVec,
     variant: bool,
-    solution_board: Option<BitVec>,
+    solution_board: Option<Result<BitVec, NoSolutionError>>,
 }
+
+// TODO: change solution_board to an enum
+#[derive(Debug, Clone)]
+struct NoSolutionError;
 
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
@@ -76,6 +84,7 @@ impl Play for Game {
         });
 
         let mut content_it = content.lines();
+        // TODO: add dimension check
         let dimension = content_it.next().unwrap();
         let (width, height) = loop {
             match parse_pair(dimension.trim(), "x") {
@@ -164,12 +173,13 @@ impl Play for Game {
                 let is_sol_step = self
                     .solution_board
                     .as_ref()
-                    .is_some_and(|sol| sol.get(self.get_index(r, c)));
+                    //                              TODO
+                    .is_some_and(|sol| sol.as_ref().unwrap().get(self.get_index(r, c)));
                 let span = match is_sol_step {
                     true => Span::styled(char, Style::default().fg(Color::LightMagenta)),
                     false => Span::from(char),
                 };
-                row.push(span.into());
+                row.push(span);
                 row.push(Span::from(" "));
             }
             row.pop();
@@ -353,10 +363,48 @@ impl Play for Game {
             Some(_) => None,
             None => {
                 let mut solution_board = BitVec::new((self.width + 2) * (self.height + 2));
-                solution_board.flip(self.width + 3);
-                solution_board.flip(self.width + 4);
 
-                Some(solution_board)
+                let mut augmented_rows: Vec<HashSet<usize>> =
+                    Vec::with_capacity(self.width * self.height);
+                for r in 0..self.height {
+                    for c in 0..self.width {
+                        // TODO: optimize
+                        let mut grid: HashSet<usize> = HashSet::new();
+                        if self.board.get(self.get_index(1 + r, 1 + c)) {
+                            grid.insert(self.width * self.height);
+                        }
+                        if !self.variant {
+                            for i in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)] {
+                                let (r, c) = (r as i32 + i.0, c as i32 + i.1);
+                                if r < 0 || c < 0 {
+                                    continue;
+                                }
+                                let (r, c) = (r as usize, c as usize);
+                                if r >= self.height || c >= self.width {
+                                    continue;
+                                }
+
+                                grid.insert(r * self.width + c);
+                            }
+                        } else {
+                            todo!()
+                        }
+
+                        augmented_rows.push(grid);
+                    }
+                }
+
+                if !f2_gauss(&mut augmented_rows) {
+                    Some(Err(NoSolutionError))
+                } else {
+                    for (i, r) in augmented_rows.iter().enumerate() {
+                        if r.contains(&(self.width * self.height)) {
+                            solution_board
+                                .flip(self.get_index(1 + i / self.width, 1 + i % self.width));
+                        }
+                    }
+                    Some(Ok(solution_board))
+                }
             }
         };
     }

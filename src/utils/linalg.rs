@@ -46,7 +46,7 @@ fn forward_elim(mat: &mut Vec<HashSet<usize>>) -> bool {
     true
 }
 
-fn f2_gauss(mat: &mut Vec<HashSet<usize>>) -> bool {
+pub fn f2_gauss(mat: &mut Vec<HashSet<usize>>) -> bool {
     if !forward_elim(mat) {
         return false;
     }
