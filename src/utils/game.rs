@@ -153,6 +153,10 @@ impl Play for Game {
                 self.board.flip(self.get_index(row + 1, col + 1));
             }
         }
+        let idx = self.get_index(row + 1, col + 1);
+        if let SolutionBoardStatus::SomeSolution(sol) = &mut self.solution_board {
+            sol.flip(idx);
+        }
         self.step += 1;
     }
 
