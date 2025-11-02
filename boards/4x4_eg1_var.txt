@@ -1,0 +1,5 @@
+4x4 var
+O###
+OOO#
+OOOO
+###O

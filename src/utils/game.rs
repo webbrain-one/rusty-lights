@@ -86,18 +86,40 @@ impl Play for Game {
         });
 
         let mut content_it = content.lines();
-        // TODO: add dimension check
-        let dimension = content_it.next().unwrap();
-        let (width, height) = loop {
-            match parse_pair(dimension.trim(), "x") {
-                Ok((frst, scnd)) => break (frst, scnd),
+        let dimension_line = content_it.next().unwrap_or_else(|| {
+            eprintln!("Error while parsing the file: No dimension information");
+            exit(1);
+        });
+        let mut dimension_parts = dimension_line.split_whitespace();
+        let (width, height) = match dimension_parts.next() {
+            Some(dimension) => match parse_pair(dimension.trim(), "x") {
+                Ok((frst, scnd)) => (frst, scnd),
                 Err(_) => {
-                    eprintln!("Error while parsing the file: No dimension information");
+                    eprintln!(
+                        "Error while parsing the file: Wrong dimension format \"{}\"",
+                        dimension
+                    );
                     exit(1);
                 }
+            },
+            None => {
+                eprintln!("Error while parsing the file: No dimension information");
+                exit(1);
             }
         };
+        let variant = match dimension_parts.next() {
+            Some(flag) if flag == "var" => true,
+            Some(flag) => {
+                eprintln!(
+                    "Error while parsing the file: Unexpected token \"{}\" after dimension",
+                    flag
+                );
+                exit(1);
+            }
+            None => false,
+        };
 
+        // TODO: add dimension check
         let board_vec: Vec<bool> = (repeat(false).take(width + 2))
             .chain(
                 content_it
@@ -129,7 +151,7 @@ impl Play for Game {
             height,
             step: 0,
             board,
-            variant: false,
+            variant,
             solution_board: SolutionBoardStatus::NotYetCalculated,
         }
     }
