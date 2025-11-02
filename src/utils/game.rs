@@ -8,14 +8,7 @@ use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Padding, Paragraph},
 };
-use std::{
-    collections::HashSet,
-    fs,
-    io::Write,
-    iter::{once, repeat},
-    path::Path,
-    process::exit,
-};
+use std::{collections::HashSet, fs, io::Write, iter::repeat, path::Path, process::exit};
 
 pub struct Game {
     width: usize,
@@ -77,13 +70,16 @@ impl Play for Game {
 
     fn start_from_file(file_name: &str) -> Self {
         let board_path = Path::new(file_name);
-        let content = fs::read_to_string(board_path).unwrap_or_else(|_| {
-            eprintln!(
-                "Error while parsing the file: File \"{}\" not found",
-                file_name
-            );
-            exit(1);
-        });
+        let content = fs::read_to_string(board_path)
+            .unwrap_or_else(|_| {
+                eprintln!(
+                    "Error while parsing the file: File \"{}\" not found",
+                    file_name
+                );
+                exit(1);
+            })
+            .trim()
+            .to_string();
 
         let mut content_it = content.lines();
         let dimension_line = content_it.next().unwrap_or_else(|| {
@@ -119,31 +115,56 @@ impl Play for Game {
             None => false,
         };
 
-        // TODO: add dimension check
-        let board_vec: Vec<bool> = (repeat(false).take(width + 2))
-            .chain(
-                content_it
-                    .map(|s| {
-                        once(false)
-                            .chain(s.trim().chars().map(|c| {
-                                if c == '#' {
-                                    true
-                                } else if c == 'O' {
-                                    false
-                                } else {
-                                    eprintln!(
-                                        "Error while parsing the file: Invalid character {}",
-                                        c
-                                    );
-                                    exit(1);
-                                }
-                            }))
-                            .chain(once(false))
-                    })
-                    .flatten(),
-            )
-            .chain(repeat(false).take(width + 2))
-            .collect();
+        let mut board_vec: Vec<bool> = Vec::with_capacity((width + 2) * (height + 2));
+        board_vec.extend(repeat(false).take(width + 2));
+        let mut height_count = 0;
+        for (r_idx, line) in content_it.enumerate() {
+            height_count += 1;
+            if r_idx + 1 > height {
+                eprint!("Error while parsing the file: More rows than expected");
+                eprintln!(" ({} rows expected, found more)", height);
+                exit(1);
+            }
+
+            board_vec.push(false);
+            let mut width_count = 0;
+            for (c_idx, c) in line.trim().chars().enumerate() {
+                width_count += 1;
+                if c_idx + 1 > width {
+                    eprint!(
+                        "Error while parsing the file: More columns than expected at row {}",
+                        r_idx + 1
+                    );
+                    eprintln!(" ({} columns expected, found more)", width);
+                    exit(1);
+                }
+
+                match c {
+                    '#' => board_vec.push(true),
+                    'O' => board_vec.push(false),
+                    _ => {
+                        eprint!("Error while parsing the file: Invalid character \"{}\"", c);
+                        eprintln!(" found at row {} column {}", r_idx + 1, c_idx + 1);
+                        exit(1);
+                    }
+                }
+            }
+            if width_count != width {
+                eprint!(
+                    "Error while parsing the file: Less columns than expected at row {}",
+                    r_idx + 1
+                );
+                eprintln!(" ({} columns expected, found only {})", width, width_count);
+                exit(1);
+            }
+            board_vec.push(false);
+        }
+        if height_count != height {
+            eprint!("Error while parsing the file: Less rows than expected");
+            eprintln!(" ({} rows expected, found only {})", height, height_count);
+            exit(1);
+        }
+        board_vec.extend(repeat(false).take(width + 2));
         let board = board_vec.into();
 
         Game {
