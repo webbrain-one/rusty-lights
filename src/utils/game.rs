@@ -19,17 +19,34 @@ pub struct Game {
     solution_board: SolutionBoardStatus,
 }
 
+#[derive(Clone, Copy)]
+struct CursorPosition {
+    row: usize,
+    col: usize,
+}
+
+impl CursorPosition {
+    fn origin() -> Self {
+        Self { row: 0, col: 0 }
+    }
+}
+
 enum SolutionBoardStatus {
     NotYetCalculated,
     SomeSolution(BitVec),
     NoSolution,
 }
 
+enum TuiScreen {
+    Playing,
+    Won,
+}
+
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
     fn tap(&mut self, row: usize, col: usize);
-    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line>;
+    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line<'_>>;
     fn print(&self);
     fn get_step(&self) -> usize;
     fn is_win(&self) -> bool;
@@ -45,6 +62,89 @@ impl Game {
 
     fn reset_step(&mut self) {
         self.step = 0;
+    }
+
+    fn info_block() -> Block<'static> {
+        Block::bordered()
+            .border_type(BorderType::Double)
+            .title_alignment(Alignment::Center)
+            .title_bottom(" ↓/j ")
+            .title_bottom(" ↑/k ")
+            .title_bottom(" tap: <space> ")
+            .title_bottom(" ←/h ")
+            .title_bottom(" →/l ")
+    }
+
+    fn centered_area(area: Rect, height: u16, width: u16) -> Rect {
+        let [vertical] = Layout::vertical([Constraint::Length(height.max(1))])
+            .flex(Flex::Center)
+            .areas(area);
+        let [horizontal] = Layout::horizontal([Constraint::Length(width.max(1))])
+            .flex(Flex::Center)
+            .areas(vertical);
+        horizontal
+    }
+
+    fn draw_play_screen(&self, frame: &mut Frame, cursor: CursorPosition) {
+        let info_block = Self::info_block();
+        let info_area = frame.area();
+        let inner_area = info_block.inner(info_area);
+        let board_block = Paragraph::new(self.draw_board(cursor.row, cursor.col)).block(
+            Block::bordered()
+                .border_type(BorderType::Rounded)
+                .padding(Padding::horizontal(1)),
+        );
+        let board_area = Self::centered_area(
+            inner_area,
+            self.height as u16 + 2,
+            self.width as u16 * 2 + 3,
+        );
+
+        frame.render_widget(info_block, info_area);
+        frame.render_widget(board_block, board_area);
+    }
+
+    fn draw_win_screen(&self, frame: &mut Frame) {
+        let info_block = Self::info_block();
+        let win_text = format!(
+            "You won within {} steps!\nType `q` to exit.",
+            self.get_step()
+        );
+        let info_area = frame.area();
+        let inner_area = info_block.inner(info_area);
+        let height = win_text.lines().count().max(1).min(u16::MAX as usize) as u16;
+        let width = win_text
+            .lines()
+            .map(|line| line.len())
+            .max()
+            .unwrap_or(1)
+            .min(u16::MAX as usize) as u16;
+        let board_area = Self::centered_area(inner_area, height, width);
+
+        frame.render_widget(info_block, info_area);
+        frame.render_widget(Paragraph::new(win_text), board_area);
+    }
+
+    fn handle_play_key(&mut self, code: KeyCode, cursor: &mut CursorPosition) -> bool {
+        match code {
+            KeyCode::Char('h') | KeyCode::Left => {
+                cursor.col = (cursor.col + self.width - 1) % self.width;
+            }
+            KeyCode::Char('j') | KeyCode::Down => {
+                cursor.row = (cursor.row + 1) % self.height;
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                cursor.row = (cursor.row + self.height - 1) % self.height;
+            }
+            KeyCode::Char('l') | KeyCode::Right => {
+                cursor.col = (cursor.col + 1) % self.width;
+            }
+            KeyCode::Char(' ') => self.tap(cursor.row, cursor.col),
+            KeyCode::Char('s') => self.toggle_solution(),
+            KeyCode::Char('q') => return true,
+            _ => {}
+        }
+        false
     }
 }
 
@@ -104,7 +204,7 @@ impl Play for Game {
             }
         };
         let variant = match dimension_parts.next() {
-            Some(flag) if flag == "var" => true,
+            Some("var") => true,
             Some(flag) => {
                 eprintln!(
                     "Error while parsing the file: Unexpected token \"{}\" after dimension",
@@ -203,7 +303,7 @@ impl Play for Game {
         self.step += 1;
     }
 
-    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line> {
+    fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line<'_>> {
         let mut buffer = vec![];
         for r in 1..=self.height {
             let mut row = vec![];
@@ -307,98 +407,35 @@ impl Play for Game {
 
     fn play_tui_game(&mut self) {
         let mut terminal = ratatui::init();
-        let (mut curr_c, mut curr_r) = (0, 0);
-        while !self.is_win() {
+        let mut cursor = CursorPosition::origin();
+        let mut screen = TuiScreen::Playing;
+        let mut running = true;
+        while running {
             terminal
-                .draw(|frame| {
-                    let info_block = Block::bordered()
-                        .border_type(BorderType::Double)
-                        .title_alignment(Alignment::Center)
-                        .title_bottom(" ↓/j ")
-                        .title_bottom(" ↑/k ")
-                        .title_bottom(" tap: <space> ")
-                        .title_bottom(" ←/h ")
-                        .title_bottom(" →/l ");
-                    let board_block = Paragraph::new(self.draw_board(curr_r, curr_c)).block(
-                        Block::bordered()
-                            .border_type(BorderType::Rounded)
-                            .padding(Padding::horizontal(1)),
-                    );
-
-                    let info_area = frame.area();
-                    let board_area = info_block.inner(info_area);
-                    let [board_area] =
-                        Layout::vertical([Constraint::Length(self.height as u16 + 2)])
-                            .flex(Flex::Center)
-                            .areas(board_area);
-                    let [board_area] =
-                        Layout::horizontal([Constraint::Length(self.width as u16 * 2 + 3)])
-                            .flex(Flex::Center)
-                            .areas(board_area);
-
-                    frame.render_widget(info_block, info_area);
-                    frame.render_widget(board_block, board_area);
+                .draw(|frame| match screen {
+                    TuiScreen::Playing => self.draw_play_screen(frame, cursor),
+                    TuiScreen::Won => self.draw_win_screen(frame),
                 })
                 .expect("failed to draw frame");
-            match event::read().expect("msg") {
-                Event::Key(key_event) => match key_event.code {
-                    KeyCode::Char('h') | KeyCode::Left => {
-                        curr_c = (curr_c + self.width - 1) % self.width;
-                    }
-                    KeyCode::Char('j') | KeyCode::Down => curr_r = (curr_r + 1) % self.height,
-                    KeyCode::Char('k') | KeyCode::Up => {
-                        curr_r = (curr_r + self.height - 1) % self.height;
-                    }
-                    KeyCode::Char('l') | KeyCode::Right => curr_c = (curr_c + 1) % self.width,
-                    KeyCode::Char(' ') => self.tap(curr_r, curr_c),
-                    KeyCode::Char('s') => self.toggle_solution(),
-                    KeyCode::Char('q') => break,
-                    _ => {}
-                },
-                _ => {}
-            }
-        }
-        loop {
-            if !self.is_win() {
-                break;
-            }
-            terminal
-                .draw(|frame| {
-                    let info_block = Block::bordered()
-                        .border_type(BorderType::Double)
-                        .title_alignment(Alignment::Center)
-                        .title_bottom(" ↓/j ")
-                        .title_bottom(" ↑/k ")
-                        .title_bottom(" tap: <space> ")
-                        .title_bottom(" ←/h ")
-                        .title_bottom(" →/l ");
-                    let win_text = format!(
-                        "You won within {} steps!\nType `q` to exit.",
-                        self.get_step()
-                    );
-                    let board_block = Paragraph::new(win_text.clone());
-                    let info_area = frame.area();
-                    let board_area = info_block.inner(info_area);
-                    let [board_area] = Layout::vertical([Constraint::Length(2)])
-                        .flex(Flex::Center)
-                        .areas(board_area);
-                    let [board_area] =
-                        Layout::horizontal([Constraint::Length(win_text.len() as u16)])
-                            .flex(Flex::Center)
-                            .areas(board_area);
 
-                    frame.render_widget(info_block, info_area);
-                    frame.render_widget(board_block, board_area);
-                })
-                .expect("failed to draw frame");
-            match event::read().expect("msg") {
-                Event::Key(key_event) => match key_event.code {
-                    KeyCode::Char('q') => break,
-                    _ => {}
-                },
-                _ => {}
+            if let Event::Key(key_event) = event::read().expect("msg") {
+                match screen {
+                    TuiScreen::Playing => {
+                        if self.handle_play_key(key_event.code, &mut cursor) {
+                            running = false;
+                        } else if self.is_win() {
+                            screen = TuiScreen::Won;
+                        }
+                    }
+                    TuiScreen::Won => {
+                        if let KeyCode::Char('q') = key_event.code {
+                            running = false;
+                        }
+                    }
+                }
             }
         }
+
         ratatui::restore();
         if self.is_win() {
             println!(
