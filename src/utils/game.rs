@@ -64,15 +64,18 @@ impl Game {
         self.step = 0;
     }
 
-    fn info_block() -> Block<'static> {
-        Block::bordered()
-            .border_type(BorderType::Double)
-            .title_alignment(Alignment::Center)
-            .title_bottom(" ↓/j ")
-            .title_bottom(" ↑/k ")
-            .title_bottom(" tap: <space> ")
-            .title_bottom(" ←/h ")
-            .title_bottom(" →/l ")
+    fn border_block(with_shortcuts: bool) -> Block<'static> {
+        let mut base_block = Block::bordered().border_type(BorderType::Double);
+        if with_shortcuts {
+            base_block = base_block
+                .title_alignment(Alignment::Center)
+                .title_bottom(" ←/h ")
+                .title_bottom(" ↓/j ")
+                .title_bottom(" tap: <space> ")
+                .title_bottom(" ↑/k ")
+                .title_bottom(" →/l ")
+        }
+        base_block
     }
 
     fn centered_area(area: Rect, height: u16, width: u16) -> Rect {
@@ -85,8 +88,16 @@ impl Game {
         horizontal
     }
 
+    fn shortcuts_paragraph() -> Paragraph<'static> {
+        Paragraph::new(vec![
+            Line::from("q: quit"),
+            Line::from("s: toggle solution"),
+        ])
+        .alignment(Alignment::Center)
+    }
+
     fn draw_play_screen(&self, frame: &mut Frame, cursor: CursorPosition) {
-        let info_block = Self::info_block();
+        let info_block = Self::border_block(true);
         let info_area = frame.area();
         let inner_area = info_block.inner(info_area);
         let board_block = Paragraph::new(self.draw_board(cursor.row, cursor.col)).block(
@@ -94,6 +105,12 @@ impl Game {
                 .border_type(BorderType::Rounded)
                 .padding(Padding::horizontal(1)),
         );
+        let shortcuts_area = Rect {
+            x: inner_area.x,
+            y: inner_area.y + inner_area.height - 2,
+            width: inner_area.width,
+            height: 2,
+        };
         let board_area = Self::centered_area(
             inner_area,
             self.height as u16 + 2,
@@ -102,27 +119,23 @@ impl Game {
 
         frame.render_widget(info_block, info_area);
         frame.render_widget(board_block, board_area);
+        frame.render_widget(Self::shortcuts_paragraph(), shortcuts_area);
     }
 
     fn draw_win_screen(&self, frame: &mut Frame) {
-        let info_block = Self::info_block();
-        let win_text = format!(
-            "You won within {} steps!\nType `q` to exit.",
-            self.get_step()
-        );
+        let info_block = Self::border_block(false);
+        let win_text = format!("You won within {} steps!", self.get_step());
+        let win_text_paragraph = Paragraph::new(vec![
+            Line::from(win_text.clone()),
+            Line::from("Type q to exit"),
+        ])
+        .alignment(Alignment::Center);
         let info_area = frame.area();
         let inner_area = info_block.inner(info_area);
-        let height = win_text.lines().count().max(1).min(u16::MAX as usize) as u16;
-        let width = win_text
-            .lines()
-            .map(|line| line.len())
-            .max()
-            .unwrap_or(1)
-            .min(u16::MAX as usize) as u16;
-        let board_area = Self::centered_area(inner_area, height, width);
+        let board_area = Self::centered_area(inner_area, 2, win_text.len() as u16);
 
         frame.render_widget(info_block, info_area);
-        frame.render_widget(Paragraph::new(win_text), board_area);
+        frame.render_widget(win_text_paragraph, board_area);
     }
 
     fn handle_play_key(&mut self, code: KeyCode, cursor: &mut CursorPosition) -> bool {
