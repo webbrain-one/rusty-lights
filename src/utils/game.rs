@@ -409,9 +409,8 @@ impl Play for Game {
     }
 
     fn play_cli_game(&mut self) {
-        println!(
-            "Try your best to get all the lights out!!! \nNow enter the coordinate you want to tap in \"row:column\" form:"
-        );
+        println!("Try your best to get all the lights out!!!");
+        println!("Now enter the 0-indexed coordinate you want to tap in \"row:column\" form:");
         std::io::stdout().flush().unwrap();
         self.print();
 
@@ -423,11 +422,26 @@ impl Play for Game {
                     std::io::stdout().flush().unwrap();
                     continue;
                 }
+                if pair.trim().is_empty() {
+                    eprintln!("Unexpected end of input!");
+                    exit(1);
+                }
                 match Self::parse_pair(pair.trim(), ":") {
                     Ok((frst, scnd)) => break (frst, scnd),
                     Err(_) => println!("Wrong format, please re-enter:"),
                 }
             };
+            if row >= self.height {
+                eprintln!("Invalid row '{}' (expected a value < {})", row, self.height);
+                exit(1);
+            }
+            if col >= self.width {
+                eprintln!(
+                    "Invalid column '{}' (expected a value < {})",
+                    col, self.width
+                );
+                exit(1);
+            }
             println!("Flipping {row}:{col}");
             self.tap(row, col);
             self.print();
