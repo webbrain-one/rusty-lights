@@ -411,7 +411,7 @@ impl Play for Game {
     fn play_cli_game(&mut self) {
         println!("Try your best to get all the lights out!!!");
         println!("Now enter the 0-indexed coordinate you want to tap in \"row:column\" form:");
-        std::io::stdout().flush().unwrap();
+        std::io::stdout().flush().unwrap_or_else(|_| todo!());
         self.print();
 
         while !self.is_win() {
@@ -419,7 +419,7 @@ impl Play for Game {
                 let mut pair = String::new();
                 if std::io::stdin().read_line(&mut pair).is_err() {
                     println!("Failed to read input. Please try again:");
-                    std::io::stdout().flush().unwrap();
+                    std::io::stdout().flush().unwrap_or_else(|_| todo!());
                     continue;
                 }
                 if pair.trim().is_empty() {
