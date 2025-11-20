@@ -45,7 +45,7 @@ fn main() {
                 std::process::exit(1);
             }
             let mut game = if args.width.is_none() || args.height.is_none() {
-                Game::start(3, 3, args.variant)
+                Game::start(5, 5, args.variant)
             } else {
                 Game::start(args.width.unwrap(), args.height.unwrap(), args.variant)
             };
