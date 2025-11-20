@@ -507,7 +507,12 @@ impl Play for Game {
                                 grid.insert(r * self.width + c);
                             }
                         } else {
-                            todo!()
+                            for i in 0..self.width {
+                                grid.insert(r * self.width + i);
+                            }
+                            for i in 0..self.height {
+                                grid.insert(i * self.width + c);
+                            }
                         }
 
                         augmented_rows.push(grid);
