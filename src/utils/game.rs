@@ -1,14 +1,14 @@
-use crate::{
-    parse_pair,
-    utils::{bitvec::*, linalg::f2_gauss},
-};
+use crate::utils::{bitvec::*, linalg::f2_gauss};
 use crossterm::event::{self, Event, KeyCode};
 use ratatui::{
     layout::Flex,
     prelude::*,
     widgets::{Block, BorderType, Padding, Paragraph},
 };
-use std::{collections::HashSet, fs, io::Write, iter::repeat, path::Path, process::exit};
+use std::{
+    collections::HashSet, fs, io::Write, iter::repeat, num::ParseIntError, path::Path,
+    process::exit,
+};
 
 pub struct Game {
     width: usize,
@@ -42,6 +42,12 @@ enum TuiScreen {
     Won,
 }
 
+#[derive(Debug)]
+enum ParseError {
+    InvalidFormat,
+    ParseIntError(ParseIntError),
+}
+
 pub trait Play {
     fn start(width: usize, height: usize, variant: bool) -> Self;
     fn start_from_file(file_name: &str) -> Self;
@@ -62,6 +68,21 @@ impl Game {
 
     fn reset_step(&mut self) {
         self.step = 0;
+    }
+
+    fn parse_pair(str: &str, delimiter: &str) -> Result<(usize, usize), ParseError> {
+        let (frst, scnd) = str.split_once(delimiter).ok_or(ParseError::InvalidFormat)?;
+
+        let frst_num = frst
+            .trim()
+            .parse::<usize>()
+            .map_err(ParseError::ParseIntError)?;
+        let scnd_num = scnd
+            .trim()
+            .parse::<usize>()
+            .map_err(ParseError::ParseIntError)?;
+
+        Ok((frst_num, scnd_num))
     }
 
     fn border_block(with_shortcuts: bool) -> Block<'static> {
@@ -201,7 +222,7 @@ impl Play for Game {
         });
         let mut dimension_parts = dimension_line.split_whitespace();
         let (width, height) = match dimension_parts.next() {
-            Some(dimension) => match parse_pair(dimension.trim(), "x") {
+            Some(dimension) => match Self::parse_pair(dimension.trim(), "x") {
                 Ok((frst, scnd)) => (frst, scnd),
                 Err(_) => {
                     eprintln!(
@@ -402,7 +423,7 @@ impl Play for Game {
                     std::io::stdout().flush().unwrap();
                     continue;
                 }
-                match parse_pair(pair.trim(), ":") {
+                match Self::parse_pair(pair.trim(), ":") {
                     Ok((frst, scnd)) => break (frst, scnd),
                     Err(_) => println!("Wrong format, please re-enter:"),
                 }

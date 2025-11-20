@@ -1,7 +1,6 @@
 mod utils;
 
 use clap::{self, Parser};
-use std::num::ParseIntError;
 use utils::game::*;
 
 #[derive(Parser)]
@@ -26,27 +25,6 @@ struct Args {
     height: Option<usize>,
     #[arg(long)]
     tui: bool,
-}
-
-#[derive(Debug)]
-pub enum ParseError {
-    InvalidFormat,
-    ParseIntError(ParseIntError),
-}
-
-pub fn parse_pair(str: &str, delimiter: &str) -> Result<(usize, usize), ParseError> {
-    let (frst, scnd) = str.split_once(delimiter).ok_or(ParseError::InvalidFormat)?;
-
-    let frst_num = frst
-        .trim()
-        .parse::<usize>()
-        .map_err(ParseError::ParseIntError)?;
-    let scnd_num = scnd
-        .trim()
-        .parse::<usize>()
-        .map_err(ParseError::ParseIntError)?;
-
-    Ok((frst_num, scnd_num))
 }
 
 fn main() {
