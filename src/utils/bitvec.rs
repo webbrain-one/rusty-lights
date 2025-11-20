@@ -1,5 +1,3 @@
-use std::mem::size_of;
-
 pub struct BitVec {
     size: usize,
     data: Vec<usize>,
@@ -11,9 +9,11 @@ pub trait Operations {
     fn get(&self, index: usize) -> bool;
 }
 
+const USIZE_BITS: usize = usize::BITS as usize;
+
 impl Operations for BitVec {
     fn new(size: usize) -> Self {
-        let num = (size + size_of::<usize>() * 8 - 1) / (size_of::<usize>() * 8);
+        let num = size.div_ceil(USIZE_BITS);
         let data: Vec<usize> = vec![0; num];
         BitVec { size, data }
     }
@@ -22,8 +22,8 @@ impl Operations for BitVec {
         if index >= self.size {
             panic!("Index out of bounds");
         }
-        let ith_byte = index / (size_of::<usize>() * 8);
-        let ith_bit = index % (size_of::<usize>() * 8);
+        let ith_byte = index / USIZE_BITS;
+        let ith_bit = index % USIZE_BITS;
         self.data[ith_byte] ^= 1 << ith_bit;
     }
 
@@ -31,8 +31,8 @@ impl Operations for BitVec {
         if index >= self.size {
             panic!("Index out of bounds");
         }
-        let ith_byte = index / (size_of::<usize>() * 8);
-        let ith_bit = index % (size_of::<usize>() * 8);
+        let ith_byte = index / USIZE_BITS;
+        let ith_bit = index % USIZE_BITS;
         self.data[ith_byte] & (1 << ith_bit) != 0
     }
 }
@@ -40,13 +40,13 @@ impl Operations for BitVec {
 impl From<Vec<bool>> for BitVec {
     fn from(value: Vec<bool>) -> Self {
         let size = value.len();
-        let num = (size + size_of::<usize>() * 8 - 1) / (size_of::<usize>() * 8);
+        let num = size.div_ceil(USIZE_BITS);
         let mut data: Vec<usize> = vec![0; num];
 
         for (index, &bit) in value.iter().enumerate() {
             if bit {
-                let ith_byte = index / (size_of::<usize>() * 8);
-                let ith_bit = index % (size_of::<usize>() * 8);
+                let ith_byte = index / USIZE_BITS;
+                let ith_bit = index % USIZE_BITS;
                 data[ith_byte] |= 1 << ith_bit;
             }
         }
@@ -58,6 +58,7 @@ impl From<Vec<bool>> for BitVec {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::mem::size_of;
 
     #[test]
     fn new_test() {

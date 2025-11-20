@@ -8,7 +8,7 @@ fn set_xor_in_place(set1: &mut HashSet<usize>, set2: &HashSet<usize>) {
     }
 }
 
-fn back_sub(mat: &mut Vec<HashSet<usize>>) -> bool {
+fn back_sub(mat: &mut [HashSet<usize>]) -> bool {
     let n = mat.len();
     for r in (0..n).rev() {
         let (upper, lower) = mat.split_at_mut(r);
@@ -25,7 +25,7 @@ fn back_sub(mat: &mut Vec<HashSet<usize>>) -> bool {
     true
 }
 
-fn forward_elim(mat: &mut Vec<HashSet<usize>>) {
+fn forward_elim(mat: &mut [HashSet<usize>]) {
     let n = mat.len();
     for rank_r in 0..n {
         let Some((swap_r, _)) = mat
@@ -49,7 +49,7 @@ fn forward_elim(mat: &mut Vec<HashSet<usize>>) {
     }
 }
 
-pub fn f2_gauss(mat: &mut Vec<HashSet<usize>>) -> bool {
+pub fn f2_gauss(mat: &mut [HashSet<usize>]) -> bool {
     forward_elim(mat);
     if !back_sub(mat) {
         return false;
