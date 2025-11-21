@@ -16,6 +16,7 @@ pub struct Game {
     step: usize,
     board: BitVec,
     variant: bool,
+    is_solver_enable: bool,
     solution_board: SolutionBoardStatus,
 }
 
@@ -49,8 +50,8 @@ enum ParseError {
 }
 
 pub trait Play {
-    fn start(width: usize, height: usize, variant: bool) -> Self;
-    fn start_from_file(file_name: &str) -> Self;
+    fn start(width: usize, height: usize, variant: bool, is_solver_enable: bool) -> Self;
+    fn start_from_file(file_name: &str, is_solver_enable: bool) -> Self;
     fn tap(&mut self, row: usize, col: usize);
     fn draw_board(&self, curr_r: usize, curr_c: usize) -> Vec<Line<'_>>;
     fn print(&self);
@@ -109,10 +110,16 @@ impl Game {
         horizontal
     }
 
-    fn shortcuts_paragraph() -> Paragraph<'static> {
+    fn shortcuts_paragraph(is_solver_enable: bool) -> Paragraph<'static> {
         Paragraph::new(vec![
             Line::from("q: quit"),
-            Line::from("s: toggle solution"),
+            Line::from({
+                if is_solver_enable {
+                    "s: toggle solution"
+                } else {
+                    ""
+                }
+            }),
         ])
         .alignment(Alignment::Center)
     }
@@ -140,7 +147,10 @@ impl Game {
 
         frame.render_widget(info_block, info_area);
         frame.render_widget(board_block, board_area);
-        frame.render_widget(Self::shortcuts_paragraph(), shortcuts_area);
+        frame.render_widget(
+            Self::shortcuts_paragraph(self.is_solver_enable),
+            shortcuts_area,
+        );
     }
 
     fn draw_win_screen(&self, frame: &mut Frame) {
@@ -174,7 +184,11 @@ impl Game {
                 cursor.col = (cursor.col + 1) % self.width;
             }
             KeyCode::Char(' ') => self.tap(cursor.row, cursor.col),
-            KeyCode::Char('s') => self.toggle_solution(),
+            KeyCode::Char('s') => {
+                if self.is_solver_enable {
+                    self.toggle_solution()
+                }
+            }
             KeyCode::Char('q') => return true,
             _ => {}
         }
@@ -183,7 +197,7 @@ impl Game {
 }
 
 impl Play for Game {
-    fn start(width: usize, height: usize, variant: bool) -> Self {
+    fn start(width: usize, height: usize, variant: bool, is_solver_enable: bool) -> Self {
         let board = BitVec::new((width + 2) * (height + 2));
         let mut game = Game {
             width,
@@ -191,6 +205,7 @@ impl Play for Game {
             step: 0,
             board,
             variant,
+            is_solver_enable,
             solution_board: SolutionBoardStatus::NotYetCalculated,
         };
         for _ in 0..(width * height / 3) {
@@ -202,7 +217,7 @@ impl Play for Game {
         game
     }
 
-    fn start_from_file(file_name: &str) -> Self {
+    fn start_from_file(file_name: &str, is_solver_enable: bool) -> Self {
         let board_path = Path::new(file_name);
         let content = fs::read_to_string(board_path)
             .unwrap_or_else(|_| {
@@ -307,6 +322,7 @@ impl Play for Game {
             step: 0,
             board,
             variant,
+            is_solver_enable,
             solution_board: SolutionBoardStatus::NotYetCalculated,
         }
     }
@@ -557,12 +573,12 @@ mod tests {
 
     #[test]
     fn get_index_test() {
-        let game1 = Game::start(4, 3, false);
+        let game1 = Game::start(4, 3, false, false);
         assert_eq!(game1.get_index(1, 1), 7);
         assert_eq!(game1.get_index(1, 2), 8);
         assert_eq!(game1.get_index(2, 1), 13);
         assert_eq!(game1.get_index(3, 4), 22);
-        let game2 = Game::start(4, 3, true);
+        let game2 = Game::start(4, 3, true, false);
         assert_eq!(game2.get_index(1, 1), 7);
         assert_eq!(game2.get_index(1, 2), 8);
         assert_eq!(game2.get_index(2, 1), 13);
