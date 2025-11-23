@@ -518,7 +518,7 @@ impl Play for Game {
                     Vec::with_capacity(self.width * self.height);
                 for r in 0..self.height {
                     for c in 0..self.width {
-                        // TODO: optimize
+                        // TODO: optimize (dont need to recompute matrix)
                         let mut grid: HashSet<usize> = HashSet::new();
                         if self.board.get(self.get_index(1 + r, 1 + c)) {
                             grid.insert(self.width * self.height);
