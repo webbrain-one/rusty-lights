@@ -1,3 +1,5 @@
+
+
 # Rusty Lights
 
 A TUI version of the lightsout game written in Rust.
@@ -80,7 +82,7 @@ Flipping 2:4
 
 ```txt
 $ rusty-lights -W 3 -H 5
-# This starts a random game with a board of 3 rows and 5 columns
+# This starts a random game with a board of 5 rows and 3 columns
 
 $ rusty-lights -W 3 -H 5 -v
 # This starts a random variant game with a board of 3 rows and 5 columns
